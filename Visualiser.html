@@ -301,11 +301,36 @@ function showToast(msg, duration = 3000) {
 const MONTHS_FR = ["Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"];
 
 function formatDate8(d) {
-  if (!d || typeof d !== 'string' || d.length !== 8) return "—";
-  const day = d.substring(0,2), month = d.substring(2,4), year = d.substring(4,8);
-  const mi = parseInt(month,10) - 1;
-  if (mi < 0 || mi > 11) return d;
-  return `${parseInt(day,10)} ${MONTHS_FR[mi]} ${year}`;
+  if (!d) return "—";
+
+  if (d.toDate && typeof d.toDate === 'function') {
+    d = d.toDate();
+  }
+
+  if (d instanceof Date) {
+    if (isNaN(d.getTime())) return "—";
+    return d.toLocaleDateString('fr-FR');
+  }
+
+  d = String(d).trim();
+
+  if (/^\d{8}$/.test(d)) {
+    const day = d.substring(0, 2);
+    const month = d.substring(2, 4);
+    const year = d.substring(4, 8);
+    return `${day}/${month}/${year}`;
+  }
+
+  if (/^\d{4}-\d{2}-\d{2}$/.test(d)) {
+    const parts = d.split('-');
+    return `${parts[2]}/${parts[1]}/${parts[0]}`;
+  }
+
+  if (/^\d{2}\/\d{2}\/\d{4}$/.test(d)) {
+    return d;
+  }
+
+  return d;
 }
 
 function formatDate8Short(d) {
@@ -403,34 +428,32 @@ function tsToMs(ts) {
 }
 
 /* ================= RENDU TABLE ================= */
+
 function renderTable() {
   const wrap = document.getElementById('tableWrap');
+
   if (filteredMembers.length === 0) {
-    wrap.innerHTML = `<div class="empty-state"><i class="fas fa-user-slash"></i>
-      <p>Aucun membre ne correspond à votre recherche.</p></div>`;
+    wrap.innerHTML = `<div class="empty-state">
+      <i class="fas fa-user-slash"></i>
+      <p>Aucun membre ne correspond à votre recherche.</p>
+    </div>`;
     return;
   }
 
   const rows = filteredMembers.map((m, idx) => {
-    const status = (m.status || 'actif').toLowerCase();
-    const statusLabel = status === 'actif' ? 'Actif' : (status === 'inactif' ? 'Inactif' : m.status || '—');
-    const statusClass = status === 'actif' ? 'badge-active' : 'badge-inactive';
-    const isHafiz = m.isHafiz === true;
+    const role = m.role || 'Membre';
+    const niveau = m.educationLevel || '—';
+
     return `
       <tr data-idx="${idx}">
-        <td>${m.code || '—'}</td>
-        <td>
-          <div class="member-name">${escapeHtml((m.firstname||'') + ' ' + (m.lastname||''))}
-            <small>${escapeHtml(m.profession || m.activity || '—')}</small>
-          </div>
-        </td>
+        <td>${escapeHtml(m.code || '—')}</td>
+        <td>${escapeHtml(m.lastname || '—')}</td>
+        <td>${escapeHtml(m.firstname || '—')}</td>
         <td>${escapeHtml(m.phone || '—')}</td>
+        <td>${escapeHtml(m.countryCode || '—')}</td>
         <td>${escapeHtml(m.country || '—')}</td>
-        <td>${formatDate8Short(m.dob)}</td>
-        <td>
-          <span class="badge ${statusClass}">${statusLabel}</span>
-          ${isHafiz ? '<span class="badge badge-hafiz" style="margin-left:6px;">Hafiz</span>' : ''}
-        </td>
+        <td>${escapeHtml(role)}</td>
+        <td>${escapeHtml(niveau)}</td>
         <td><i class="fas fa-chevron-right view-icon"></i></td>
       </tr>
     `;
@@ -441,11 +464,13 @@ function renderTable() {
       <thead>
         <tr>
           <th>Code</th>
-          <th>Membre</th>
+          <th>Nom</th>
+          <th>Prénom</th>
           <th>Téléphone</th>
+          <th>Code pays</th>
           <th>Pays</th>
-          <th>Naissance</th>
-          <th>Statut</th>
+          <th>Rôle</th>
+          <th>Niveau d'étude</th>
           <th></th>
         </tr>
       </thead>
@@ -453,7 +478,6 @@ function renderTable() {
     </table>
   `;
 
-  // attacher les clics
   wrap.querySelectorAll('tbody tr').forEach(tr => {
     tr.addEventListener('click', () => {
       const idx = parseInt(tr.dataset.idx, 10);
@@ -461,6 +485,7 @@ function renderTable() {
     });
   });
 }
+
 
 function escapeHtml(s) {
   if (s === null || s === undefined) return '';
@@ -558,7 +583,7 @@ function openDetail(m) {
 
     <div class="section">
       <div class="section-title"><i class="fas fa-graduation-cap"></i> Parcours à l'Institut Al-Mouyassar</div>
-      ${f("Date d'entrée à l'institut", formatDate8(m.entryDate))}
+      ${f("Date d'intégration Ansar", formatDate8(m.ansarJoinDate))}
       ${f("Années passées à l'institut", m.yearsAtInstitute)}
       ${fBool('Hafiz du Saint Coran', m.isHafiz)}
       ${f('Année de mémorisation', m.hafizYear)}
@@ -631,4 +656,4 @@ loadMembers();
 console.log("✅ Registre des membres chargé - Lecture seule");
 </script>
 </body>
-  </html>
+  </html> 
